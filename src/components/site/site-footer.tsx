@@ -72,6 +72,14 @@ export function SiteFooter() {
           </ul>
         </div>
       </div>
+      <div className="mx-auto mt-10 max-w-7xl px-4 sm:px-10">
+        <a
+          href="/privacidad"
+          className="text-sm text-gray-600 hover:text-gray-900"
+        >
+          Política de privacidad
+        </a>
+      </div>
     </footer>
   );
 }

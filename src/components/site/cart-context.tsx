@@ -12,8 +12,15 @@ import type { Coffee } from "@/lib/coffees/types";
 import type { CoffeeSizeGrams } from "@/types/database";
 import type { GrindOption } from "@/lib/coffees/product-content";
 import { getVariant } from "@/lib/coffees/helpers";
+import {
+  buildAddToCartPayload,
+  newMetaEventId,
+  trackMetaPixelEvent,
+} from "@/lib/site/meta-events";
+
 export type CartItem = {
   coffeeId: string;
+  slug: string;
   sizeGrams: CoffeeSizeGrams;
   grind: GrindOption;
   name: string;
@@ -60,8 +67,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
+        const parsed = JSON.parse(raw) as CartItem[];
         // eslint-disable-next-line react-hooks/set-state-in-effect -- hydration from localStorage
-        setItems(JSON.parse(raw) as CartItem[]);
+        setItems(
+          parsed.map((item) => ({
+            ...item,
+            slug: item.slug?.trim() || "",
+          })),
+        );
       }
     } catch {
       /* ignore */
@@ -87,7 +100,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         if (existing) {
           return prev.map((i) =>
             itemKey(i.coffeeId, i.sizeGrams, i.grind) === key
-              ? { ...i, quantity: i.quantity + quantity }
+              ? { ...i, slug: i.slug || coffee.slug, quantity: i.quantity + quantity }
               : i,
           );
         }
@@ -95,6 +108,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           {
             coffeeId: coffee.id,
+            slug: coffee.slug,
             sizeGrams,
             grind,
             name: coffee.name,
@@ -105,6 +119,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           },
         ];
       });
+      trackMetaPixelEvent(
+        "AddToCart",
+        buildAddToCartPayload({
+          slug: coffee.slug,
+          coffeeId: coffee.id,
+          name: coffee.name,
+          price: variant.price,
+          quantity,
+        }),
+        newMetaEventId(),
+      );
       setIsOpen(true);
     },
     [],

@@ -1,4 +1,8 @@
 import type { CartItem } from "@/components/site/cart-context";
+import {
+  buildInitiateCheckoutPayload,
+  trackMetaPixelEvent,
+} from "@/lib/site/meta-events";
 import { openWhatsAppWithMessage } from "@/lib/site/whatsapp-order";
 
 function toOrderPayload(items: CartItem[], total: number) {
@@ -32,6 +36,13 @@ export async function createOrderAndOpenWhatsApp(
   if (!res.ok) {
     throw new Error(data.message ?? "No se pudo registrar el pedido");
   }
+
+  const orderCode = String(data.order.order_code ?? data.order.order_number);
+  trackMetaPixelEvent(
+    "InitiateCheckout",
+    buildInitiateCheckoutPayload(items, total),
+    orderCode,
+  );
 
   openWhatsAppWithMessage(data.order.whatsapp_message);
 }

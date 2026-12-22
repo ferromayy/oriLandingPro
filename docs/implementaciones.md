@@ -185,7 +185,7 @@ Archivos: `src/lib/coffees/process.ts`, `origin.ts`, `src/components/site/coffee
 ### Carrito (cliente)
 
 - Estado en `localStorage` con clave `ori-cart-v4` (`src/components/site/cart-context.tsx`).
-- Cada ítem guarda: café, tamaño, molienda, cantidad, precio, imagen y **codename**.
+- Cada ítem guarda: café, **slug**, tamaño, molienda, cantidad, precio, imagen y **codename**. El slug es el ID que se manda a Meta.
 - Drawer del carrito (`cart-drawer.tsx`):
   - Botón **Seguir comprando** → `/cafe`
   - Botón **Finalizar compra por WhatsApp**
@@ -194,7 +194,8 @@ Archivos: `src/lib/coffees/process.ts`, `origin.ts`, `src/components/site/coffee
 
 1. El usuario confirma en el carrito.
 2. `POST /api/orders` registra el pedido en Supabase (`customer_orders`).
-3. Se abre WhatsApp (`api.whatsapp.com`) con el mensaje ya armado (incluye código de pedido).
+3. El píxel dispara `InitiateCheckout` con el código del pedido como `eventID`.
+4. Se abre WhatsApp (`api.whatsapp.com`) en otra pestaña, con el mensaje ya armado (incluye código de pedido).
 
 Implementación: `src/lib/orders/checkout.ts` → `createOrderAndOpenWhatsApp`.
 
@@ -275,14 +276,23 @@ Mide visitas del sitio público. No se carga en `/admin` ni en el login.
 | ID | `4471903319724482` |
 | Cuenta | Ori tostadores de café |
 | Dominio | `https://www.oricafe.com.ar` |
-| Evento base | `PageView` (visita a la página) |
+| Moneda | `ARS` |
+| ID de producto | slug del café (`mucilago`, `uganda`, …) |
+| Eventos | `PageView`, `ViewContent`, `AddToCart`, `InitiateCheckout` |
 
 - El snippet va en el HTML inicial del layout público (`src/app/(site)/layout.tsx`), con el texto en `src/components/site/meta-pixel-snippet.ts`. Meta lee esa primera respuesta; si el código solo se inyecta después de hidratar React, el verificador no lo ve.
 - Las navegaciones internas (sin recargar) disparan otro `PageView` desde `src/components/site/meta-pixel.tsx`.
 - El admin no tiene píxel.
-- No hay eventos de carrito ni de compra. El checkout sigue siendo WhatsApp.
+- `ViewContent` al abrir `/producto/[slug]` (`meta-view-content.tsx`).
+- `AddToCart` al pulsar **Agregar al carrito**.
+- `InitiateCheckout` al pulsar **Finalizar compra por WhatsApp**, **después** de crear el pedido y **antes** de abrir WhatsApp. El `eventID` es el código público del pedido (`1600`, `1601`…). El ticket de WhatsApp ya incluye `Pedido #XXXX`.
+- `value` va como número (`25000`, no `"25.000"`). Payloads en `src/lib/site/meta-events.ts`.
+- Todavía no hay API de Conversiones ni evento `Purchase`. Eso queda para la etapa siguiente, cuando esté el token de Meta.
+- Política de privacidad: `/privacidad`, enlazada en el pie.
 
-Para comprobarlo: Administrador de eventos → conjunto `pixel ori` → **Probar eventos** → canal **Sitio web** → URL `https://www.oricafe.com.ar`. Tiene que aparecer `PageView` con estado Procesado. En **Resumen**, el gráfico usa el rango de fechas de arriba a la derecha; si no incluye el día de la visita, queda en cero. **Sitios web** se completa solo cuando llega un evento desde ese dominio.
+Para comprobarlo: Administrador de eventos → conjunto `pixel ori` → **Probar eventos** → canal **Sitio web** → URL `https://www.oricafe.com.ar`. Navegar un café, agregarlo al carrito y pulsar **Finalizar compra por WhatsApp**. Tienen que aparecer `ViewContent`, `AddToCart` e `InitiateCheckout` con valor en ARS y el slug del café. En **Resumen**, el gráfico usa el rango de fechas de arriba a la derecha; si no incluye el día de la visita, queda en cero. **Sitios web** se completa solo cuando llega un evento desde ese dominio.
+
+La verificación del dominio se hace en el Business Manager de Meta, no en el código.
 
 ---
 
@@ -348,7 +358,8 @@ Si en `npm run dev` aparecen **404 en todas las rutas** o errores de módulos (`
 | Cafés — validación oculta | `src/lib/coffees/schema.ts`, `hidden-coffee-validation.test.ts` |
 | Uploads admin | `src/lib/uploads/upload-client.ts`, `compress-client.ts`, `prepare-image.ts`, `src/app/api/admin/upload/route.ts` |
 | Features / flags | `src/lib/site/features.ts` |
-| Píxel de Meta | `src/components/site/meta-pixel-snippet.ts`, `meta-pixel.tsx`, `src/app/(site)/layout.tsx` |
+| Píxel de Meta | `src/components/site/meta-pixel-snippet.ts`, `meta-pixel.tsx`, `meta-view-content.tsx`, `src/lib/site/meta-events.ts`, `src/app/(site)/layout.tsx` |
+| Privacidad | `src/app/(site)/privacidad/page.tsx`, `src/components/site/site-footer.tsx` |
 | Config Next.js | `next.config.ts` |
 | Migraciones | `supabase/migrations/` (ver [migraciones.md](./migraciones.md)) |
 
