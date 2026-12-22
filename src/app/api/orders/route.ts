@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { createCustomerOrder } from "@/lib/orders/admin";
 import { createOrderSchema } from "@/lib/orders/schema";
 import { formatOrderCode } from "@/lib/orders/types";
+import {
+  persistOrderMetaTracking,
+  sendOrderInitiateCheckout,
+} from "@/lib/meta/orders";
+import { readMetaRequestContext } from "@/lib/meta/request-context";
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -23,6 +28,12 @@ export async function POST(request: Request) {
 
   try {
     const order = await createCustomerOrder(parsed.data);
+    const tracking = readMetaRequestContext(
+      request,
+      parsed.data.event_source_url,
+    );
+    await persistOrderMetaTracking(order, tracking);
+    await sendOrderInitiateCheckout(order, tracking);
     return NextResponse.json(
       {
         ok: true,

@@ -15,7 +15,7 @@ import { getVariant } from "@/lib/coffees/helpers";
 import {
   buildAddToCartPayload,
   newMetaEventId,
-  trackMetaPixelEvent,
+  reportMetaBrowserEvent,
 } from "@/lib/site/meta-events";
 
 export type CartItem = {
@@ -119,7 +119,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           },
         ];
       });
-      trackMetaPixelEvent(
+      reportMetaBrowserEvent(
         "AddToCart",
         buildAddToCartPayload({
           slug: coffee.slug,

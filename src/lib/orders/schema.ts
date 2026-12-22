@@ -48,6 +48,7 @@ export const createOrderSchema = z
     items: z.array(orderItemSchema).min(1, "El pedido no tiene productos"),
     total: z.coerce.number().int().min(0),
     source: z.enum(["whatsapp", "staff"]).optional().default("whatsapp"),
+    event_source_url: z.string().url().optional(),
   })
   .superRefine(validateOrderItemsTotal);
 
@@ -68,8 +69,15 @@ export const updateOrderStatusSchema = z.object({
 
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;
 
+export const updateOrderPhoneSchema = z.object({
+  customer_phone: z.string().max(40),
+});
+
+export type UpdateOrderPhoneInput = z.infer<typeof updateOrderPhoneSchema>;
+
 export const updateOrderSchema = z.union([
   updateOrderStatusSchema,
+  updateOrderPhoneSchema,
   updateOrderItemsSchema,
 ]);
 

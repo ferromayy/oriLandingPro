@@ -28,7 +28,10 @@ export async function createOrderAndOpenWhatsApp(
   const res = await fetch("/api/orders", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(toOrderPayload(items, total)),
+    body: JSON.stringify({
+      ...toOrderPayload(items, total),
+      event_source_url: window.location.href,
+    }),
   });
 
   const data = await res.json();

@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import { requireSuperAdminApi } from "@/lib/auth/api-guard";
 import {
   deleteCustomerOrderAdmin,
+  getCustomerOrderAdmin,
   updateCustomerOrderItemsAdmin,
   updateCustomerOrderStatusAdmin,
 } from "@/lib/orders/admin";
 import { updateOrderSchema } from "@/lib/orders/schema";
+import { updateOrderPhoneAdmin } from "@/lib/meta/orders";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -34,6 +36,12 @@ export async function PATCH(request: Request, { params }: Params) {
   try {
     if ("status" in parsed.data) {
       const order = await updateCustomerOrderStatusAdmin(id, parsed.data.status);
+      return NextResponse.json({ ok: true, order });
+    }
+
+    if ("customer_phone" in parsed.data) {
+      await updateOrderPhoneAdmin(id, parsed.data.customer_phone);
+      const order = await getCustomerOrderAdmin(id);
       return NextResponse.json({ ok: true, order });
     }
 

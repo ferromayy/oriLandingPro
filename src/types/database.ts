@@ -132,6 +132,14 @@ export type CustomerOrderRow = {
   total: number;
   whatsapp_message: string;
   created_at: string;
+  customer_phone: string | null;
+  meta_event_id: string | null;
+  meta_fbp: string | null;
+  meta_fbc: string | null;
+  meta_client_ip: string | null;
+  meta_user_agent: string | null;
+  meta_event_source_url: string | null;
+  meta_purchase_sent_at: string | null;
 };
 
 export type CustomerOrderInsert = {
@@ -144,6 +152,14 @@ export type CustomerOrderInsert = {
   source?: CustomerOrderSource;
   id?: string;
   created_at?: string;
+  customer_phone?: string | null;
+  meta_event_id?: string | null;
+  meta_fbp?: string | null;
+  meta_fbc?: string | null;
+  meta_client_ip?: string | null;
+  meta_user_agent?: string | null;
+  meta_event_source_url?: string | null;
+  meta_purchase_sent_at?: string | null;
 };
 
 export type CustomerOrderUpdate = Partial<CustomerOrderInsert>;

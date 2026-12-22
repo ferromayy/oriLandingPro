@@ -1,5 +1,6 @@
 import { OrderActions } from "@/components/admin/order-actions";
 import { OrderItemsEditor } from "@/components/admin/order-items-editor";
+import { OrderPhoneField } from "@/components/admin/order-phone-field";
 import { TakeOrderPanel } from "@/components/admin/take-order-panel";
 import { formatArsPrice } from "@/lib/coffees/types";
 import { getAllCoffeesAdmin } from "@/lib/coffees/admin";
@@ -109,6 +110,10 @@ export default async function AdminOrdersPage() {
                         order={order}
                         orderCode={getOrderCode(order)}
                         coffees={coffees}
+                      />
+                      <OrderPhoneField
+                        orderId={order.id}
+                        phone={order.customer_phone ?? null}
                       />
                       <OrderActions
                         orderId={order.id}

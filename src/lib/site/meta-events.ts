@@ -128,3 +128,27 @@ export function trackMetaPixelEvent(
   if (typeof window === "undefined") return;
   window.fbq?.("track", eventName, payload, { eventID: eventId });
 }
+
+/** Mismo event_id en el navegador y en el servidor, para que Meta no duplique. */
+export function reportMetaBrowserEvent(
+  eventName: "ViewContent" | "AddToCart",
+  payload: MetaCommercePayload,
+  eventId: string,
+): void {
+  trackMetaPixelEvent(eventName, payload, eventId);
+  if (typeof window === "undefined") return;
+
+  void fetch("/api/meta/events", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      event_name: eventName,
+      event_id: eventId,
+      event_source_url: window.location.href,
+      custom_data: payload,
+    }),
+    keepalive: true,
+  }).catch(() => {
+    /* el píxel del navegador ya salió; el servidor no debe cortar la compra */
+  });
+}

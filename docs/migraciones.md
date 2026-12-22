@@ -37,6 +37,7 @@ Ejecutar en **Supabase → SQL Editor** del proyecto correspondiente (local o pr
 | 029 | `029_academia_events_text_max_60.sql` | Límite de título y edición/lugar de Academia: **60** caracteres |
 | 030 | `030_academia_events_details.sql` | Columnas `duration` (máx. 40) y `description` (máx. 500) en `academia_events` |
 | 031 | `031_coffee_process_values.sql` | Unifica `beneficio` a Lavado, Honey / Semi-lavado, Natural, Natural anaeróbico |
+| 032 | `032_customer_orders_meta.sql` | Teléfono del cliente y datos de Meta para Purchase / CAPI |
 
 ## Producción (Vercel)
 

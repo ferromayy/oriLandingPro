@@ -9,6 +9,7 @@ import {
   withStaffOrderMarker,
 } from "@/lib/orders/types";
 import { buildWhatsAppOrderMessage } from "@/lib/site/whatsapp-order";
+import { sendOrderPurchaseIfNeeded } from "@/lib/meta/orders";
 
 function normalizeOrder(raw: CustomerOrder): CustomerOrder {
   const orderNumber = raw.order_number;
@@ -22,6 +23,14 @@ function normalizeOrder(raw: CustomerOrder): CustomerOrder {
     status: raw.status ?? "pending",
     source: resolveOrderSource(raw.source, raw.whatsapp_message),
     items: Array.isArray(raw.items) ? raw.items : [],
+    customer_phone: raw.customer_phone ?? null,
+    meta_event_id: raw.meta_event_id ?? null,
+    meta_fbp: raw.meta_fbp ?? null,
+    meta_fbc: raw.meta_fbc ?? null,
+    meta_client_ip: raw.meta_client_ip ?? null,
+    meta_user_agent: raw.meta_user_agent ?? null,
+    meta_event_source_url: raw.meta_event_source_url ?? null,
+    meta_purchase_sent_at: raw.meta_purchase_sent_at ?? null,
   };
 }
 
@@ -201,7 +210,25 @@ export async function updateCustomerOrderStatusAdmin(
     .single();
 
   if (error) throw new Error(error.message);
-  return normalizeOrder(data as CustomerOrder);
+  const order = normalizeOrder(data as CustomerOrder);
+  if (status === "completed") {
+    return sendOrderPurchaseIfNeeded(order);
+  }
+  return order;
+}
+
+export async function getCustomerOrderAdmin(
+  orderId: string,
+): Promise<CustomerOrder | null> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("customer_orders")
+    .select("*")
+    .eq("id", orderId)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  return data ? normalizeOrder(data as CustomerOrder) : null;
 }
 
 export async function updateCustomerOrderItemsAdmin(
