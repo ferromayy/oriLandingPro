@@ -38,6 +38,7 @@ Ejecutar en **Supabase → SQL Editor** del proyecto correspondiente (local o pr
 | 030 | `030_academia_events_details.sql` | Columnas `duration` (máx. 40) y `description` (máx. 500) en `academia_events` |
 | 031 | `031_coffee_process_values.sql` | Unifica `beneficio` a Lavado, Honey / Semi-lavado, Natural, Natural anaeróbico |
 | 032 | `032_customer_orders_meta.sql` | Teléfono del cliente y datos de Meta para Purchase / CAPI |
+| 033 | `033_coffee_variant_300g.sql` | Variante de **300 g** en `coffee_variants`; crea fila 300g (precio 0, sin stock) en cafés existentes |
 
 Sin **032**, el checkout sigue andando, pero el admin no puede guardar el teléfono ni los datos de Meta del pedido.
 
@@ -116,6 +117,14 @@ supabase/migrations/031_coffee_process_values.sql
 ```
 
 Después de la 022, configurá precio y stock de 200g en cada café desde `/admin/coffees`. Si el sitio en producción sigue mostrando sold out con stock solo en 200g, ejecutá la migración **y** hacé redeploy en Vercel.
+
+Para el tamaño **300 g** (admin + checkout):
+
+```
+supabase/migrations/033_coffee_variant_300g.sql
+```
+
+Después de la 033, configurá precio y stock de 300g en cada café desde `/admin/coffees`. Sin esa migración, guardar un café con 300g falla porque la base todavía no acepta ese tamaño.
 
 ### Pedidos staff (`source`)
 

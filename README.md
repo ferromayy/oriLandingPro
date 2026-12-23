@@ -11,7 +11,7 @@ Landing y panel admin para [Orí Cafe](https://www.oricafe.com.ar/), con **Next.
 - **Meta** — píxel + API de Conversiones; `Purchase` al finalizar un pedido web; privacidad en `/privacidad`
 - **Stock interno** — `stock_quantity` por café (solo operarios; no controla sold-out en la web)
 - **Cafés ocultos** — productos internos sin publicar en la landing (validación relajada)
-- **Supabase** — cafés, imágenes, variantes (150g–1kg), notas de educación, eventos Academia, pedidos (migraciones hasta **032**)
+- **Supabase** — cafés, imágenes, variantes (150g–1kg, incluye 300g), notas de educación, eventos Academia, pedidos (migraciones hasta **033**)
 
 ## Documentación
 
@@ -70,6 +70,7 @@ supabase/migrations/029_academia_events_text_max_60.sql            # límite 60 
 supabase/migrations/030_academia_events_details.sql                # duración y descripción
 supabase/migrations/031_coffee_process_values.sql                  # valores de proceso
 supabase/migrations/032_customer_orders_meta.sql                   # teléfono y datos de Meta
+supabase/migrations/033_coffee_variant_300g.sql                    # tamaño 300g
 ```
 
 Ver detalle en [`docs/migraciones.md`](./docs/migraciones.md).
@@ -89,7 +90,7 @@ npm run dev
 | Ruta | Descripción |
 |------|-------------|
 | `/admin` | Dashboard + analytics |
-| `/admin/coffees` | Cafés (galería, variantes 150g–1kg, stock interno, ficha con productor, nota vinculada; ocultos permitidos) |
+| `/admin/coffees` | Cafés (galería, variantes 150g–1kg con 300g, stock interno, ficha con productor, nota vinculada; ocultos permitidos) |
 | `/admin/orders` | Pedidos (editar ítems, take-order staff, finalizar, cancelar, eliminar) |
 | `/admin/education` | Notas (Blog / Prepará en casa) + eventos Academia + QR |
 

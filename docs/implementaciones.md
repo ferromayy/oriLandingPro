@@ -117,7 +117,7 @@ Al abrir/editar una nota vieja, el sistema arma párrafos desde el contenido ant
 
 ### Variantes y tamaños
 
-- Tamaños en admin y checkout: **150g, 200g, 250g, 500g y 1kg** (`010_coffee_variant_1kg.sql`, `022_coffee_variant_200g.sql`).
+- Tamaños en admin y checkout: **150g, 200g, 250g, 300g, 500g y 1kg** (`010_coffee_variant_1kg.sql`, `022_coffee_variant_200g.sql`, `033_coffee_variant_300g.sql`).
 - Constante: `COFFEE_SIZES_GRAMS` en `src/types/database.ts`.
 - Admin: galería de **3–6 fotos** (una principal) y precio/disponibilidad **por cada tamaño** en la tabla del formulario.
 - Al guardar, las variantes se sincronizan en `coffee_variants` (`src/lib/coffees/admin.ts`).
@@ -446,4 +446,4 @@ Si en `npm run dev` aparecen **404 en todas las rutas** o errores de módulos (`
 
 ---
 
-*Última actualización: diciembre 2026 — píxel de Meta, API de Conversiones, Purchase al finalizar un pedido, privacidad y migración 032.*
+*Última actualización: diciembre 2026 — tamaño 300g en cafés; píxel de Meta, API de Conversiones, Purchase, privacidad y migración 032.*

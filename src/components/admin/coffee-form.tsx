@@ -745,7 +745,7 @@ export function CoffeeForm({
             </h2>
             <p className="mt-1 text-xs text-zinc-500">
               {form.is_active
-                ? "150g, 200g, 250g, 500g y 1kg — precio en ARS y disponibilidad por tamaño. Si ningún tamaño tiene stock, el producto se muestra como Sold Out pero sigue visible en la landing."
+                ? "150g, 200g, 250g, 300g, 500g y 1kg — precio en ARS y disponibilidad por tamaño. Si ningún tamaño tiene stock, el producto se muestra como Sold Out pero sigue visible en la landing."
                 : "Al estar oculto en la landing, solo hace falta el nombre y al menos un precio. La disponibilidad por tamaño sirve para tomar pedidos internos."}
             </p>
           </div>
