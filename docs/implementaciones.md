@@ -193,9 +193,10 @@ Archivos: `src/lib/coffees/process.ts`, `origin.ts`, `src/components/site/coffee
 ### Flujo de checkout
 
 1. El usuario confirma en el carrito.
-2. `POST /api/orders` registra el pedido en Supabase (`customer_orders`).
-3. El píxel dispara `InitiateCheckout` con el código del pedido como `eventID`.
-4. Se abre WhatsApp (`api.whatsapp.com`) en otra pestaña, con el mensaje ya armado (incluye código de pedido).
+2. `POST /api/orders` registra el pedido en Supabase (`customer_orders`) y guarda los datos de Meta del navegador.
+3. El servidor envía `InitiateCheckout` a la API de Conversiones con el código del pedido como `event_id`.
+4. El píxel dispara `InitiateCheckout` con el mismo `eventID`.
+5. Se abre WhatsApp (`api.whatsapp.com`) en otra pestaña, con el mensaje ya armado (incluye código de pedido).
 
 Implementación: `src/lib/orders/checkout.ts` → `createOrderAndOpenWhatsApp`.
 
@@ -229,6 +230,12 @@ Archivo: `src/lib/site/whatsapp-order.ts`
 | `total` | Total en centavos/pesos enteros (según convención del proyecto) |
 | `whatsapp_message` | Texto exacto del pedido (WhatsApp o comanda staff) |
 | `created_at` | Fecha de creación |
+| `customer_phone` | Teléfono cargado en el admin. Migración `032`. Opcional. |
+| `meta_event_id` | Código del pedido, usado como `event_id` de Meta |
+| `meta_fbp` / `meta_fbc` | Cookies del píxel al crear el pedido web |
+| `meta_client_ip` / `meta_user_agent` | IP y navegador del checkout |
+| `meta_event_source_url` | URL de la página al finalizar por WhatsApp |
+| `meta_purchase_sent_at` | Cuándo se envió `Purchase`. Evita un segundo envío |
 
 Constante del primer código: `ORDER_CODE_START = 1600` en `src/lib/orders/types.ts`.
 
@@ -266,9 +273,9 @@ Si en Supabase falta la columna `order_code`, `createCustomerOrder` intenta un i
 
 ---
 
-## Píxel de Meta
+## Píxel de Meta y API de Conversiones
 
-Mide visitas del sitio público. No se carga en `/admin` ni en el login.
+Mide el sitio público para campañas de ventas. No se carga en `/admin` ni en el login.
 
 | Dato | Valor |
 |------|--------|
@@ -277,26 +284,78 @@ Mide visitas del sitio público. No se carga en `/admin` ni en el login.
 | Cuenta | Ori tostadores de café |
 | Dominio | `https://www.oricafe.com.ar` |
 | Moneda | `ARS` |
-| ID de producto | slug del café (`mucilago`, `uganda`, …) |
-| Eventos | `PageView`, `ViewContent`, `AddToCart`, `InitiateCheckout` |
+| ID de producto | slug del café (`mucilago`, `honduras-montecillo`, …) |
+| Eventos del navegador | `PageView`, `ViewContent`, `AddToCart`, `InitiateCheckout` |
+| Eventos del servidor | `ViewContent`, `AddToCart`, `InitiateCheckout`, `Purchase` |
+
+### Eventos y monto
+
+| Evento | Cuándo | Monto (`value`) | Dónde sale |
+|--------|--------|-----------------|------------|
+| `PageView` | Cada página pública | No lleva monto | Navegador |
+| `ViewContent` | Al abrir `/producto/[slug]` | Precio del tamaño visible | Navegador + servidor |
+| `AddToCart` | **Agregar al carrito** | Precio × cantidad agregada | Navegador + servidor |
+| `InitiateCheckout` | **Finalizar compra por WhatsApp** | Total del carrito | Navegador + servidor |
+| `Purchase` | Admin → **Finalizar** | Total actual del pedido | Solo servidor |
+
+- `value` va como número (`28500`, no `"28.500"` ni `"$28.500"`).
+- `currency` es siempre `ARS`.
+- `PageView` no lleva monto. Meta no lo pide en ese evento.
+- El Pixel Helper y algunas revisiones automáticas solo ven el navegador. `Purchase` no aparece ahí porque no lo dispara el píxel: sale del servidor al marcar el pedido como finalizado. Para ver el monto de la venta hay que abrir el evento `Purchase` en el Administrador de eventos, canal servidor / API de conversiones.
+
+### Navegador
 
 - El snippet va en el HTML inicial del layout público (`src/app/(site)/layout.tsx`), con el texto en `src/components/site/meta-pixel-snippet.ts`. Meta lee esa primera respuesta; si el código solo se inyecta después de hidratar React, el verificador no lo ve.
-- Las navegaciones internas (sin recargar) disparan otro `PageView` desde `src/components/site/meta-pixel.tsx`.
-- El admin no tiene píxel.
-- `ViewContent` al abrir `/producto/[slug]` (`meta-view-content.tsx`).
-- `AddToCart` al pulsar **Agregar al carrito**.
-- `InitiateCheckout` al pulsar **Finalizar compra por WhatsApp**, **después** de crear el pedido y **antes** de abrir WhatsApp. El `eventID` es el código público del pedido (`1600`, `1601`…). El ticket de WhatsApp ya incluye `Pedido #XXXX`.
-- `value` va como número (`25000`, no `"25.000"`). Payloads en `src/lib/site/meta-events.ts`.
-- API de Conversiones: el servidor reenvía `ViewContent`, `AddToCart` e `InitiateCheckout` con el mismo `event_id` que el navegador. Código en `src/lib/meta/capi.ts`. Token: `META_CAPI_ACCESS_TOKEN` (solo servidor).
-- Al crear un pedido web se guardan `event_id`, `_fbp`, `_fbc`, IP, user agent y URL (migración **032**).
-- En `/admin/orders` hay un campo **Teléfono**. Al **Finalizar** un pedido web se envía `Purchase` una sola vez, con el total actual, los productos vendidos y el teléfono hasheado. Los pedidos de operario no van a Meta. **Cancelar** no envía nada.
-- Política de privacidad: `/privacidad`, enlazada en el pie.
+- Las navegaciones internas disparan otro `PageView` desde `src/components/site/meta-pixel.tsx`.
+- `ViewContent` vive en `meta-view-content.tsx`.
+- `AddToCart` se dispara en `cart-context.tsx`.
+- `InitiateCheckout` se dispara en `src/lib/orders/checkout.ts`, **después** de crear el pedido y **antes** de abrir WhatsApp. WhatsApp se abre en otra pestaña, así el evento no se pierde.
+- El `eventID` de `InitiateCheckout` es el código público del pedido (`1803`, …). El ticket de WhatsApp ya incluye `Pedido #XXXX`.
+- Payloads en `src/lib/site/meta-events.ts`. Tests en `meta-events.test.ts`.
 
-Para comprobarlo: Administrador de eventos → conjunto `pixel ori` → **Probar eventos** → canal **Sitio web** → URL `https://www.oricafe.com.ar`. Navegar un café, agregarlo al carrito y pulsar **Finalizar compra por WhatsApp**. Tienen que aparecer `ViewContent`, `AddToCart` e `InitiateCheckout` con valor en ARS y el slug del café, del navegador y del servidor, sin duplicar. Después, en el admin, cargar un teléfono y marcar el pedido como finalizado: tiene que aparecer `Purchase`. En **Resumen**, el gráfico usa el rango de fechas de arriba a la derecha; si no incluye el día de la visita, queda en cero. **Sitios web** se completa solo cuando llega un evento desde ese dominio.
+### Servidor (API de Conversiones)
+
+- `ViewContent` y `AddToCart` se reenvían por `POST /api/meta/events` con el mismo `event_id` que el navegador, para que Meta no los cuente doble.
+- `InitiateCheckout` lo envía `POST /api/orders` al crear el pedido web.
+- Código: `src/lib/meta/capi.ts`, `src/lib/meta/orders.ts`, `src/lib/meta/request-context.ts`.
+- Token: `META_CAPI_ACCESS_TOKEN` (solo servidor). Se genera en Administrador de eventos → `pixel ori` → **Configuración** → **API de conversiones** → **Generar token de acceso**.
+- `META_CAPI_TEST_EVENT_CODE` es opcional, para **Probar eventos**.
+
+### Pedido web y Purchase
+
+Al crear un pedido web se guardan, migración **032**:
+
+- `event_id` (el código del pedido)
+- cookies `_fbp` y `_fbc`
+- IP y user agent
+- URL de la página
+
+En `/admin/orders` hay un campo **Teléfono**. Es opcional: la campaña puede andar sin él. Si se carga, se normaliza a `549…` y se hashea en SHA-256 (`src/lib/meta/phone.ts`).
+
+Al **Finalizar** un pedido web:
+
+- se envía `Purchase` una sola vez, aunque se marque de nuevo;
+- `value` es el total actual del pedido, como número;
+- `currency` es `ARS`;
+- `content_ids` / `contents` usan el slug del café;
+- `order_id` es el código del pedido;
+- se reenvían fbp, fbc, IP y user agent guardados.
+
+**Cancelar** no envía nada. Los pedidos de operario no van a Meta.
+
+### Privacidad y dominio
+
+- Política: `/privacidad`, enlazada en el pie. Menciona el píxel y el envío de datos de compra a Meta.
+- La verificación del dominio se hace en Meta Business Suite → **Configuración** → **Seguridad de la marca** → **Dominios**. No es un cambio de código.
+
+### Cómo comprobarlo
+
+1. Administrador de eventos → `pixel ori` → **Probar eventos**.
+2. Abrir un café, agregarlo al carrito y pulsar **Finalizar compra por WhatsApp**.
+3. Tienen que aparecer `ViewContent`, `AddToCart` e `InitiateCheckout` con `value` numérico, `currency: ARS` y el slug del café, del navegador y del servidor.
+4. En el admin, marcar ese pedido como finalizado. Tiene que aparecer `Purchase` con el total del pedido.
 
 Sin la migración **032**, el checkout sigue andando, pero no se guardan teléfono ni datos de Meta. Sin `META_CAPI_ACCESS_TOKEN`, el píxel del navegador sigue midiendo y el servidor no reenvía eventos.
-
-La verificación del dominio se hace en el Business Manager de Meta, no en el código.
 
 ---
 
@@ -321,10 +380,11 @@ La verificación del dominio se hace en el Business Manager de Meta, no en el c�
 - Proyecto de referencia: `ori-landing-pro-gutw` (`https://ori-landing-pro-gutw.vercel.app`).
 - El dominio `ori-landing-pro.vercel.app` puede dar 404 si apunta a otro proyecto; el dominio custom debe apuntar al proyecto correcto en Vercel.
 - **Importante:** las migraciones SQL deben ejecutarse en el **mismo proyecto Supabase** que usan las variables de Vercel.
-- Tras agregar tamaños o columnas nuevas (ej. 200g, `producer`, `section`, `content_blocks`), **redeploy** en Vercel para que admin y sitio público usen el código actualizado.
+- Tras agregar tamaños o columnas nuevas (ej. 200g, `producer`, `section`, `content_blocks`, columnas de Meta), **redeploy** en Vercel para que admin y sitio público usen el código actualizado.
+- `META_CAPI_ACCESS_TOKEN` tiene que estar en el proyecto de Vercel que sirve `www.oricafe.com.ar`. Sin esa variable, el píxel del navegador sigue midiendo y el servidor no reenvía eventos.
 - `next.config.ts` incluye `serverExternalPackages: ["sharp"]` y `serverActions.bodySizeLimit: "12mb"`.
 - Las imágenes del admin se suben por **`POST /api/admin/upload`** (compresión en el cliente + `sharp` en el servidor) para no pegarle al límite de body de Server Actions.
-- Migraciones de Educación recientes a no olvidar en el mismo proyecto Supabase de Vercel: **026** (`section`) y **027** (`content_blocks`).
+- Migraciones recientes a no olvidar en el mismo proyecto Supabase de Vercel: **026** (`section`), **027** (`content_blocks`) y **032** (teléfono y datos de Meta).
 
 ### Desarrollo local (Turbopack)
 
@@ -346,7 +406,7 @@ Si en `npm run dev` aparecen **404 en todas las rutas** o errores de módulos (`
 |------|----------|
 | Pedidos — lógica | `src/lib/orders/admin.ts`, `types.ts`, `schema.ts`, `display.ts`, `checkout.ts`, `helpers.ts`, `analytics.ts` |
 | Pedidos — API | `src/app/api/orders/route.ts`, `src/app/api/admin/orders/` |
-| Pedidos — UI admin | `src/app/admin/(protected)/orders/page.tsx`, `src/components/admin/order-actions.tsx`, `order-items-editor.tsx`, `take-order-panel.tsx` |
+| Pedidos — UI admin | `src/app/admin/(protected)/orders/page.tsx`, `src/components/admin/order-actions.tsx`, `order-items-editor.tsx`, `order-phone-field.tsx`, `take-order-panel.tsx` |
 | WhatsApp | `src/lib/site/whatsapp-order.ts` |
 | Carrito | `src/components/site/cart-context.tsx`, `cart-drawer.tsx` |
 | Educación | `src/lib/education/`, `src/app/(site)/educacion/`, `src/app/admin/(protected)/education/` |
@@ -364,7 +424,7 @@ Si en `npm run dev` aparecen **404 en todas las rutas** o errores de módulos (`
 | Cafés — validación oculta | `src/lib/coffees/schema.ts`, `hidden-coffee-validation.test.ts` |
 | Uploads admin | `src/lib/uploads/upload-client.ts`, `compress-client.ts`, `prepare-image.ts`, `src/app/api/admin/upload/route.ts` |
 | Features / flags | `src/lib/site/features.ts` |
-| Píxel de Meta | `src/components/site/meta-pixel-snippet.ts`, `meta-pixel.tsx`, `meta-view-content.tsx`, `src/lib/site/meta-events.ts`, `src/lib/meta/`, `src/app/api/meta/events/route.ts`, `src/app/(site)/layout.tsx` |
+| Píxel / CAPI de Meta | `src/components/site/meta-pixel-snippet.ts`, `meta-pixel.tsx`, `meta-view-content.tsx`, `src/lib/site/meta-events.ts`, `src/lib/meta/`, `src/app/api/meta/events/route.ts`, `src/app/(site)/layout.tsx` |
 | Privacidad | `src/app/(site)/privacidad/page.tsx`, `src/components/site/site-footer.tsx` |
 | Config Next.js | `next.config.ts` |
 | Migraciones | `supabase/migrations/` (ver [migraciones.md](./migraciones.md)) |
@@ -386,4 +446,4 @@ Si en `npm run dev` aparecen **404 en todas las rutas** o errores de módulos (`
 
 ---
 
-*Última actualización: octubre 2026 — filtros de origen y proceso en `/cafe`; el campo público se llama Proceso.*
+*Última actualización: diciembre 2026 — píxel de Meta, API de Conversiones, Purchase al finalizar un pedido, privacidad y migración 032.*

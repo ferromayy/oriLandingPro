@@ -39,6 +39,8 @@ Ejecutar en **Supabase → SQL Editor** del proyecto correspondiente (local o pr
 | 031 | `031_coffee_process_values.sql` | Unifica `beneficio` a Lavado, Honey / Semi-lavado, Natural, Natural anaeróbico |
 | 032 | `032_customer_orders_meta.sql` | Teléfono del cliente y datos de Meta para Purchase / CAPI |
 
+Sin **032**, el checkout sigue andando, pero el admin no puede guardar el teléfono ni los datos de Meta del pedido.
+
 ## Producción (Vercel)
 
 ### Pedidos
@@ -195,6 +197,18 @@ supabase/migrations/030_academia_events_details.sql
 ```
 
 Sin **030**, guardar un evento falla porque esas columnas no existen. La página pública sigue mostrando duración y descripción de café en casa y filtrados desde la card.
+
+### Pedidos — teléfono y datos de Meta
+
+Si el admin no guarda el teléfono del pedido, o `Purchase` no puede reenviar fbp / fbc / IP:
+
+```
+supabase/migrations/032_customer_orders_meta.sql
+```
+
+Agrega `customer_phone`, `meta_event_id`, `meta_fbp`, `meta_fbc`, `meta_client_ip`, `meta_user_agent`, `meta_event_source_url` y `meta_purchase_sent_at`. Incluye `notify pgrst, 'reload schema'`.
+
+Sin **032**, el checkout por WhatsApp sigue andando. El píxel del navegador también. Lo que no queda guardado es el teléfono ni los datos para mandar `Purchase` desde el servidor.
 
 ### Schema cache
 

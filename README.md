@@ -8,15 +8,16 @@ Landing y panel admin para [Orí Cafe](https://www.oricafe.com.ar/), con **Next.
 - **Educación** — menú con **Blog y Prepará en casa** + **Academia**; hub en `/educacion`, academia en `/educacion/academia`; detalle en `/educacion/[slug]`
 - **Panel superadmin** (`/admin`) — cafés, pedidos (edición de ítems + toma de pedido staff) y educación
 - **Pedidos** — registro automático al checkout (`whatsapp`) o por operario (`staff`), códigos desde #1600
+- **Meta** — píxel + API de Conversiones; `Purchase` al finalizar un pedido web; privacidad en `/privacidad`
 - **Stock interno** — `stock_quantity` por café (solo operarios; no controla sold-out en la web)
 - **Cafés ocultos** — productos internos sin publicar en la landing (validación relajada)
-- **Supabase** — cafés, imágenes, variantes (150g–1kg), notas de educación, eventos Academia, pedidos (migraciones hasta **028**)
+- **Supabase** — cafés, imágenes, variantes (150g–1kg), notas de educación, eventos Academia, pedidos (migraciones hasta **032**)
 
 ## Documentación
 
 Toda la documentación detallada está en **[`docs/`](./docs/README.md)**:
 
-- [Implementaciones](./docs/implementaciones.md) — educación, cafés, carrito, pedidos, take-order, deploy
+- [Implementaciones](./docs/implementaciones.md) — educación, cafés, carrito, pedidos, take-order, píxel de Meta, deploy
 - [Migraciones SQL](./docs/migraciones.md) — orden de migraciones y catch-up de producción
 
 ## Setup rápido
@@ -36,6 +37,7 @@ Completa en `.env.local` (ver `.env.local.example` para la lista completa):
 | `SUPABASE_SERVICE_ROLE_KEY` | **Requerida** para admin, pedidos y uploads |
 | `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` / `SUPERADMIN_SESSION_SECRET` | Login del panel |
 | `NEXT_PUBLIC_SITE_URL` | URL pública (QR, links) |
+| `META_CAPI_ACCESS_TOKEN` | API de Conversiones de Meta (solo servidor) |
 
 ### 2. Base de datos
 
@@ -64,6 +66,10 @@ supabase/migrations/025_coffee_stock_quantity.sql                 # stock intern
 supabase/migrations/026_education_note_section.sql                 # Blog / Prepará en casa
 supabase/migrations/027_education_note_content_blocks.sql          # párrafos flexibles
 supabase/migrations/028_academia_events.sql                        # eventos Academia
+supabase/migrations/029_academia_events_text_max_60.sql            # límite 60 Academia
+supabase/migrations/030_academia_events_details.sql                # duración y descripción
+supabase/migrations/031_coffee_process_values.sql                  # valores de proceso
+supabase/migrations/032_customer_orders_meta.sql                   # teléfono y datos de Meta
 ```
 
 Ver detalle en [`docs/migraciones.md`](./docs/migraciones.md).
